@@ -1,0 +1,187 @@
+---
+title: "Oncogenomics Variant Analysis Pipeline"
+subtitle: "Clinical Genomics Report | NCBI ClinVar | GRCh38"
+author: "Kristina Ankrah"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    theme: flatly
+    toc: true
+    toc_float: true
+    code_folding: hide
+---
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo    = FALSE,
+  message = FALSE,
+  warning = FALSE,
+  fig.width  = 10,
+  fig.height = 7
+)
+
+library(tidyverse)
+
+# Load the fully classified dataset from Phase 5
+classified <- read_csv("clinvar_classified.csv")
+```
+## Executive Summary
+
+This report presents a clinical oncogenomics analysis of **611 pathogenic and 
+likely pathogenic variants** across six high-priority cancer genes: BRAF, TP53, 
+KRAS, EGFR, ERBB2, and ABL1. Data was sourced from the NCBI ClinVar database 
+(GRCh38 reference genome) and processed through a five-phase analytical pipeline 
+built entirely in R.
+
+The pipeline performs quality control profiling, protein consequence annotation, 
+biological pathway mapping, and evidence-based clinical confidence scoring — 
+mirroring the workflow of a clinical bioinformatics statistical programmer 
+supporting tumor sequencing programs.
+
+```{r summary-table}
+classified %>%
+  group_by(gene_symbol) %>%
+  summarise(
+    total_variants  = n(),
+    pathogenic      = sum(clinical_tier == "Pathogenic"),
+    high_confidence = sum(grepl("High", confidence_tier)),
+    .groups = "drop"
+  ) %>%
+  arrange(desc(total_variants)) %>%
+  knitr::kable(
+    col.names = c("Gene", "Total Variants", "Pathogenic", "Tier A High Confidence"),
+    caption   = "Table 1. Variant summary across six Azure portfolio genes"
+
+  )
+```
+
+## Data Overview
+Variant data was retrieved from NCBI ClinVar (variant_summary.txt.gz) and 
+filtered to cancer-associated pathogenic and likely pathogenic variants. 
+The final analytical dataset contains **611 variants** across six oncology 
+genes, drawn from an initial corpus of **36,934 clinically significant variants**.
+
+```{r data-overview}
+classified %>%
+  summarise(
+    total_variants    = n(),
+    genes_analyzed    = n_distinct(gene_symbol),
+    consequence_types = n_distinct(protein_consequence),
+    pathogenic        = sum(clinical_tier == "Pathogenic"),
+    likely_pathogenic = sum(clinical_tier == "Likely Pathogenic")
+  ) %>%
+  knitr::kable(
+    col.names = c("Total Variants", "Genes", "Consequence Types",
+                  "Pathogenic", "Likely Pathogenic"),
+    caption   = "Table 2. Dataset composition summary"
+  )
+```
+
+## Phase 2 — QC Profiling and Variant Landscape
+
+### Top Cancer Genes by Variant Count
+
+```{r plot1, fig.cap="Figure 1. Top 20 genes by ClinVar pathogenic variant count"}
+knitr::include_graphics("plot1_top_genes.png")
+```
+
+### Variant Type Distribution
+
+```{r plot2, fig.cap="Figure 2. Variant type distribution across the dataset"}
+knitr::include_graphics("plot2_variant_types.png")
+```
+
+### Evidence Review Quality
+
+```{r plot3, fig.cap="Figure 3. ClinVar review status quality distribution"}
+knitr::include_graphics("plot3_review_quality.png")
+```
+
+### Pathogenic Variants in Azure Portfolio Genes
+
+```{r plot4, fig.cap="Figure 4. Variant counts by classification across six genes"}
+knitr::include_graphics("plot4_azure_variants.png")
+```
+
+## Phase 3 — Variant Annotation and Protein Consequences
+
+Variant type and allele length data were used to derive protein-level 
+consequences for each of the 611 variants. Single nucleotide variants (SNVs) 
+dominate in BRAF, KRAS, and ABL1 — reflecting the hotspot biology of these 
+genes. TP53 shows the most diverse consequence landscape, including 166 
+frameshift deletions that completely abolish protein function.
+
+```{r plot5, fig.cap="Figure 5. Derived protein consequence types by gene"}
+knitr::include_graphics("plot5_protein_consequences.png")
+```
+
+## Phase 4 — Oncology Pathway Analysis
+The six genes were mapped to their biological signaling pathways. BRAF, KRAS, 
+EGFR, and ERBB2 all converge on the RAS-MAPK growth signaling cascade — 
+mutations in any of these genes can drive uncontrolled cell proliferation through 
+the same downstream pathway. TP53 governs the DNA damage response checkpoint 
+independently, while ABL1 drives leukemic proliferation through the BCR-ABL1 
+chromosomal fusion unique to chronic myeloid leukemia.
+
+```{r plot6, fig.cap="Figure 6. Pathogenic variant burden by gene and biological pathway"}
+knitr::include_graphics("plot6_pathogenic_burden.png")
+```
+
+```{r plot7, fig.cap="Figure 7. Clinical significance tier distribution by gene"}
+knitr::include_graphics("plot7_tier_distribution.png")
+```
+
+## Phase 5 — Clinical Confidence Classification
+
+A multi-criterion evidence scoring system was applied to each variant, 
+assigning 0–11 points based on four independent evidence sources: ClinVar 
+review status, number of independent submitters, oncogenicity classification, 
+and somatic clinical impact tier. Variants scoring 7 or above were designated 
+Tier A — High Confidence.
+
+Only **4 of 611 variants (0.7%)** achieved Tier A status — reflecting the 
+rigorous evidence requirements of actionable clinical classification. ABL1 
+variants received exclusively Tier D scores, consistent with the gene's 
+primary clinical detection pathway through chromosomal FISH rather than 
+variant-level ClinVar submissions.
+
+```{r plot8, fig.cap="Figure 8. Clinical confidence tier distribution by gene"}
+knitr::include_graphics("plot8_confidence_tiers.png")
+```
+
+## Key Findings
+
+- **TP53 carries the highest variant burden** (437 of 611 variants) with the 
+  most diverse consequence landscape, including 166 frameshift deletions. 
+  This reflects its role as the most commonly mutated gene across all cancer types.
+
+- **BRAF and KRAS are dominated by point mutations (SNVs)**, consistent with 
+  their well-characterized single-codon hotspot biology (V600E, G12D/G12C).
+
+- **ABL1 T315I represents the gatekeeper resistance mechanism** in CML — a 
+  single threonine-to-isoleucine substitution that physically blocks imatinib 
+  binding, conferring resistance to first and second-generation BCR-ABL inhibitors.
+
+- **Only 4 variants across all 6 genes reach Tier A confidence**, underscoring 
+  that most ClinVar submissions lack multi-institutional corroboration — a 
+  key QC consideration in clinical pipeline development.
+
+## Methods
+
+**Data source:** NCBI ClinVar variant_summary.txt.gz (GRCh38 build, accessed 2026). 
+Filtered to pathogenic and likely pathogenic cancer-associated variants.
+
+**Tools:** R 4.6.0, tidyverse 2.x, knitr. Analysis performed in RStudio.
+
+**Protein consequence annotation:** Derived from variant type and VCF allele 
+length. Frameshift classification based on net indel length modulo 3.
+
+**Confidence scoring:** Multi-criterion system weighting review status 
+(0–4 points), submitter count (0–3 points), oncogenicity classification 
+(0–2 points), and somatic impact tier (0–2 points).
+
+**Reproducibility:** All scripts available at 
+github.com/IT-Professional-Kristina
+
+```{r session-info}
+sessionInfo()
+```
